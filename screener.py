@@ -114,6 +114,7 @@ def to_text(df: pd.DataFrame) -> str:
 def llm_comment(text: str) -> str:
     key = os.getenv("GROQ_API_KEY")
     if not key:
+        print("GROQ_API_KEY not set -> skip AI comment")
         return ""
     prompt = (
         "你是台股技術面分析助理。以下是今日技術面評分前幾名，請用繁體中文、"
@@ -139,7 +140,9 @@ def llm_comment(text: str) -> str:
         if not r.ok:
             print("Groq error:", r.status_code, r.text[:300])
             return ""
-        return r.json()["choices"][0]["message"]["content"].strip()
+        out = r.json()["choices"][0]["message"]["content"].strip()
+        print("Groq OK, chars:", len(out))
+        return out
     except Exception as e:
         print("Groq failed:", e)
         return ""
