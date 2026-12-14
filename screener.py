@@ -136,9 +136,12 @@ if __name__ == "__main__":
     picks = run()
     text = to_text(picks)
     print(text)
-    os.makedirs("reports", exist_ok=True)
-    stamp = dt.date.today().isoformat()
-    picks.to_csv(f"reports/{stamp}.csv", index=False, encoding="utf-8-sig")
     push_line(text)
     push_email(text)
+    try:
+        os.makedirs("output", exist_ok=True)
+        picks.to_csv(f"output/{dt.date.today().isoformat()}.csv",
+                     index=False, encoding="utf-8-sig")
+    except Exception as e:
+        print("save csv failed:", e)
     sys.exit(0)
