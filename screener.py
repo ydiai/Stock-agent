@@ -120,18 +120,25 @@ def llm_comment(text: str) -> str:
         "條列式簡短點評：各檔看點、短線過熱風險（如月漲幅過大、RSI偏高）、"
         "整體盤勢特徵。不要給買賣建議，總長度300字內。\n\n" + text
     )
+    model = os.getenv("GROQ_MODEL", "openai/gpt-oss-120b")
+    body = {
+        "model": model,
+        "messages": [{"role": "user", "content": prompt}],
+        "temperature": 0.3,
+        "max_completion_tokens": 2000,
+    }
+    if model.startswith("openai/gpt-oss"):
+        body["reasoning_effort"] = "low"
     try:
         r = requests.post(
             "https://api.groq.com/openai/v1/chat/completions",
             headers={"Authorization": f"Bearer {key}"},
-            json={
-                "model": os.getenv("GROQ_MODEL", "llama-3.3-70b-versatile"),
-                "messages": [{"role": "user", "content": prompt}],
-                "temperature": 0.3,
-            },
+            json=body,
             timeout=60,
         )
-        r.raise_for_status()
+        if not r.ok:
+            print("Groq error:", r.status_code, r.text[:300])
+            return ""
         return r.json()["choices"][0]["message"]["content"].strip()
     except Exception as e:
         print("Groq failed:", e)
