@@ -111,6 +111,40 @@ def to_text(df: pd.DataFrame) -> str:
     return "\n".join(lines)
 
 
+def llm_comment(text: str) -> str:
+    key = os.getenv("GROQ_API_KEY")
+    if not key:
+        return ""
+    prompt = (
+        "你是台股技術面分析助理。以下是今日技術面評分前幾名，請用繁體中文、"
+        "條列式簡短點評：各檔看點、短線過熱風險（如月漲幅過大、RSI偏高）、"
+        "整體盤勢特徵。不要給買賣建議，總長度300字內。\n\n" + text
+    )
+    try:
+        r = requests.post(
+            "https://api.groq.com/openai/v1/chat/completions",
+            headers={"Authorization": f"Bearer {key}"},
+            json={
+                "model": os.getenv("GROQ_MODEL", "llama-3.3-70b-versatile"),
+                "messages": [{"role": "user", "content": prompt}],
+                "temperature": 0.3,
+            },
+            timeout=60,
+        )
+        r.raise_for_status()
+        return r.json()["choices"][0]["message"]["content"].strip()
+    except Exception as e:
+        print("Groq failed:", e)
+        return ""
+
+
+def write_summary(text: str):
+    path = os.getenv("GITHUB_STEP_SUMMARY")
+    if path:
+        with open(path, "a", encoding="utf-8") as f:
+            f.write("```\n" + text + "\n```\n")
+
+
 def push_line(text: str):
     token, uid = os.getenv("LINE_CHANNEL_TOKEN"), os.getenv("LINE_USER_ID")
     if not (token and uid):
@@ -139,7 +173,11 @@ def push_email(text: str):
 if __name__ == "__main__":
     picks = run()
     text = to_text(picks)
+    comment = llm_comment(text)
+    if comment:
+        text += "\n\n🤖 AI點評\n" + comment
     print(text)
+    write_summary(text)
     push_line(text)
     push_email(text)
     try:
