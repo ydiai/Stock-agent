@@ -84,8 +84,12 @@ def run() -> pd.DataFrame:
     rows = []
     for code, name in zip(uni["Code"], uni["Name"]):
         try:
-            res = score(data[f"{code}.TW"])
-        except Exception:
+            hist = data[f"{code}.TW"].dropna(subset=["Close"])
+            if hist.empty:  # 多執行緒下載偶發失敗（如 database is locked），逐檔重試
+                hist = yf.Ticker(f"{code}.TW").history(period="9mo", auto_adjust=True)
+            res = score(hist)
+        except Exception as e:
+            print(f"skip {code}: {e}")
             continue
         if res:
             rows.append(dict(code=code, name=name, **res))
